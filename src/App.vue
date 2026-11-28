@@ -587,7 +587,11 @@
             <div class="showcase-image-frame">
               <img
                 :src="workspaceImage"
-                alt="Developer working at a modern coding workspace"
+                :alt="
+                  isFa
+                    ? 'میز کار برنامه‌نویسی آرین کلانتری'
+                    : 'Arian Kalantari programming workspace'
+                "
                 width="1400"
                 height="930"
                 loading="lazy"
@@ -708,7 +712,11 @@
                 <div class="pc-media">
                   <img
                     :src="workspaceImage"
-                    :alt="`${project.title} preview`"
+                    :alt="
+                      isFa
+                        ? `پیش‌نمایش پروژه ${project.title}`
+                        : `${project.title} preview`
+                    "
                     width="1200"
                     height="760"
                     loading="lazy"
@@ -1174,9 +1182,9 @@ const translations = {
       telegramHint: "پیام مستقیم در تلگرام",
     },
     seo: {
-      title: "آرین کلانتری | توسعه‌دهنده Frontend، Flutter، Go و UI/UX",
+      title: "آرین کلانتری | برنامه‌نویس فرانت‌اند Vue.js و Flutter",
       description:
-        "پورتفولیوی آرین کلانتری؛ توسعه‌دهنده Frontend با Vue.js، توسعه‌دهنده Flutter و طراح UI/UX با تمرکز بر ساخت تجربه‌های دیجیتال سریع، مدرن و حرفه‌ای.",
+        "آرین کلانتری، برنامه‌نویس فرانت‌اند Vue.js و توسعه‌دهنده Flutter: طراحی سایت، ساخت اپلیکیشن موبایل و طراحی UI/UX. نمونه‌کارها و راه ارتباط.",
       locale: "fa_IR",
     },
   },
@@ -1333,9 +1341,9 @@ const translations = {
       telegramHint: "Message me on Telegram",
     },
     seo: {
-      title: "Arian Kalantari | Frontend, Flutter, Go & UI/UX Developer",
+      title: "Arian Kalantari | Vue.js Frontend & Flutter Developer",
       description:
-        "Arian Kalantari's portfolio — Frontend developer specializing in Vue.js, Flutter, Go and UI/UX, focused on building modern, fast and polished digital experiences.",
+        "Arian Kalantari, Vue.js frontend and Flutter developer: websites, mobile apps and UI/UX design. See projects and get in touch.",
       locale: "en_US",
     },
   },
@@ -1361,7 +1369,14 @@ const writePref = (key, value) => {
   }
 };
 
-const lang = ref(readPref("ak-lang", ["fa", "en"], "fa"));
+/* ?lang=en|fa wins over the saved preference. A bare URL is Persian for
+   first-time visitors and search engines. */
+const urlLang = new URLSearchParams(window.location.search).get("lang");
+const lang = ref(
+  ["fa", "en"].includes(urlLang)
+    ? urlLang
+    : readPref("ak-lang", ["fa", "en"], "fa"),
+);
 const theme = ref(readPref("ak-theme", ["dark", "light"], "dark"));
 const menuOpen = ref(false);
 const isInitialLoading = ref(true);
@@ -1618,27 +1633,71 @@ const updateThemeColor = () => {
 
 const AUTHOR = "Arian Kalantari";
 
-const STRUCTURED_DATA = {
-  "@context": "https://schema.org",
-  "@type": "ProfilePage",
-  mainEntity: {
-    "@type": "Person",
-    name: AUTHOR,
-    jobTitle: "Frontend, Flutter, Go & UI/UX Developer",
-    description:
-      "Frontend developer specializing in Vue.js, Flutter, Go and UI/UX.",
-    knowsAbout: [
-      "Vue.js",
-      "JavaScript",
-      "Flutter",
-      "Dart",
-      "Go",
-      "UI/UX",
-      "Frontend Development",
-      "Web Development",
-      "Mobile Development",
+const pageUrl = (code) =>
+  window.location.origin +
+  window.location.pathname +
+  (code === "en" ? "?lang=en" : "");
+
+const structuredData = () => {
+  const { title, description } = t.value.seo;
+  const home = pageUrl("fa");
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": `${home}#website`,
+        url: home,
+        name: AUTHOR,
+        alternateName: "آرین کلانتری",
+        inLanguage: ["fa-IR", "en"],
+      },
+      {
+        "@type": "ProfilePage",
+        url: pageUrl(lang.value),
+        name: title,
+        description,
+        inLanguage: isFa.value ? "fa-IR" : "en",
+        isPartOf: { "@id": `${home}#website` },
+        mainEntity: { "@id": `${home}#person` },
+      },
+      {
+        "@type": "Person",
+        "@id": `${home}#person`,
+        name: t.value.brand,
+        alternateName: isFa.value ? AUTHOR : "آرین کلانتری",
+        url: home,
+        jobTitle: t.value.hero.role,
+        description,
+        sameAs: [CONTACT_TELEGRAM_URL],
+        knowsAbout: [
+          "Vue.js",
+          "JavaScript",
+          "Flutter",
+          "Dart",
+          "Go",
+          "UI/UX",
+          "Frontend Development",
+          "Web Development",
+          "Mobile Development",
+        ],
+      },
     ],
-  },
+  };
+};
+
+const setLink = (selector, attributes) => {
+  let element = document.head.querySelector(selector);
+
+  if (!element) {
+    element = document.createElement("link");
+    document.head.appendChild(element);
+  }
+
+  Object.entries(attributes).forEach(([key, value]) =>
+    element.setAttribute(key, value),
+  );
 };
 
 const metaName = (name, content) => [`meta[name="${name}"]`, { name, content }];
@@ -1662,32 +1721,43 @@ const updateSeo = () => {
     metaProp("og:type", "website"),
     metaProp("og:locale", locale),
     metaProp("og:site_name", AUTHOR),
-    metaName("twitter:card", "summary_large_image"),
+    metaProp("og:url", pageUrl(lang.value)),
+    metaProp("og:locale:alternate", isFa.value ? "en_US" : "fa_IR"),
+    metaName("twitter:card", "summary"),
     metaName("twitter:title", title),
     metaName("twitter:description", description),
   ].forEach(([selector, attributes]) => setMeta(selector, attributes));
 
-  let canonical = document.head.querySelector('link[rel="canonical"]');
+  setLink('link[rel="canonical"]', {
+    rel: "canonical",
+    href: pageUrl(lang.value),
+  });
 
-  if (!canonical) {
-    canonical = document.createElement("link");
-    canonical.rel = "canonical";
-    document.head.appendChild(canonical);
-  }
-
-  canonical.href = window.location.origin + window.location.pathname;
+  [
+    ["fa", "fa"],
+    ["en", "en"],
+    ["x-default", "fa"],
+  ].forEach(([hreflang, code]) =>
+    setLink(`link[hreflang="${hreflang}"]`, {
+      rel: "alternate",
+      hreflang,
+      href: pageUrl(code),
+    }),
+  );
 
   document.documentElement.setAttribute("lang", lang.value);
   document.documentElement.setAttribute("dir", isFa.value ? "rtl" : "ltr");
 
-  if (!document.getElementById("portfolio-structured-data")) {
-    const script = document.createElement("script");
+  let script = document.getElementById("portfolio-structured-data");
 
+  if (!script) {
+    script = document.createElement("script");
     script.type = "application/ld+json";
     script.id = "portfolio-structured-data";
-    script.textContent = JSON.stringify(STRUCTURED_DATA);
     document.head.appendChild(script);
   }
+
+  script.textContent = JSON.stringify(structuredData());
 };
 
 /* =========================================================
@@ -2261,6 +2331,12 @@ const runLoader = () => {
 ========================================================= */
 onMounted(() => {
   loadFonts();
+  if (lang.value === "en" && urlLang !== "en") {
+    const url = new URL(window.location.href);
+    url.searchParams.set("lang", "en");
+    window.history.replaceState(window.history.state, "", url);
+  }
+  writePref("ak-lang", lang.value);
   updateSeo();
   updateThemeColor();
   setupLottieObserver();
@@ -2298,6 +2374,12 @@ watch(theme, (value) => {
 watch(lang, (value) => {
   writePref("ak-lang", value);
   menuOpen.value = false;
+
+  const url = new URL(window.location.href);
+  if (value === "en") url.searchParams.set("lang", "en");
+  else url.searchParams.delete("lang");
+  window.history.replaceState(window.history.state, "", url);
+
   updateSeo();
 
   if (!isInitialLoading.value) resetTyping();
@@ -5790,9 +5872,7 @@ a {
 }
 
 .hero-right.in-view .lottie-card {
-  animation:
-    heroPop 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.2s backwards,
-    floatY 7s ease-in-out 1.6s infinite;
+  animation: heroPop 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.2s backwards;
 }
 
 /* =========================================================
@@ -6231,16 +6311,6 @@ a {
 @keyframes nameFlow {
   to {
     background-position: 183.333% 0;
-  }
-}
-
-@keyframes floatY {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-9px);
   }
 }
 
