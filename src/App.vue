@@ -1633,10 +1633,11 @@ const updateThemeColor = () => {
 
 const AUTHOR = "Arian Kalantari";
 
+// Keep SEO URLs pinned to the site's primary HTTPS domain.
+// The Persian version is the root URL; English uses the lang query parameter.
+const SITE_URL = "https://ariankdev.ir";
 const pageUrl = (code) =>
-  window.location.origin +
-  window.location.pathname +
-  (code === "en" ? "?lang=en" : "");
+  code === "en" ? `${SITE_URL}/?lang=en` : `${SITE_URL}/`;
 
 const structuredData = () => {
   const { title, description } = t.value.seo;
