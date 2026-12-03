@@ -444,6 +444,7 @@
             </div>
 
             <h1 class="hero-title">
+              <span class="sr-only">{{ t.brand }} — </span>
               <span>{{ t.hero.title1 }}</span>
               <span class="hero-name">{{ t.hero.name }}</span>
               <span v-if="t.hero.title2">{{ t.hero.title2 }}</span>
@@ -1371,12 +1372,10 @@ const writePref = (key, value) => {
 
 /* ?lang=en|fa wins over the saved preference. A bare URL is Persian for
    first-time visitors and search engines. */
-const urlLang = new URLSearchParams(window.location.search).get("lang");
-const lang = ref(
-  ["fa", "en"].includes(urlLang)
-    ? urlLang
-    : readPref("ak-lang", ["fa", "en"], "fa"),
-);
+/* زبان فقط از مسیر URL تعیین می‌شه: /en/ انگلیسی، بقیه فارسی */
+const isEnPath = /^\/en(\/|$)/.test(window.location.pathname);
+const lang = ref(isEnPath ? "en" : "fa");
+
 const theme = ref(readPref("ak-theme", ["dark", "light"], "dark"));
 const menuOpen = ref(false);
 const isInitialLoading = ref(true);
@@ -1636,8 +1635,13 @@ const AUTHOR = "Arian Kalantari";
 // Keep SEO URLs pinned to the site's primary HTTPS domain.
 // The Persian version is the root URL; English uses the lang query parameter.
 const SITE_URL = "https://ariankdev.ir";
-const pageUrl = (code) =>
-  code === "en" ? `${SITE_URL}/?lang=en` : `${SITE_URL}/`;
+const pageUrl = (code) => (code === "en" ? `${SITE_URL}/en/` : `${SITE_URL}/`);
+
+const SAME_AS = [
+  CONTACT_TELEGRAM_URL,
+  // "https://github.com/USERNAME",
+  // "https://www.linkedin.com/in/USERNAME",
+];
 
 const structuredData = () => {
   const { title, description } = t.value.seo;
@@ -1667,11 +1671,11 @@ const structuredData = () => {
         "@type": "Person",
         "@id": `${home}#person`,
         name: t.value.brand,
-        alternateName: isFa.value ? AUTHOR : "آرین کلانتری",
+        alternateName: [isFa.value ? AUTHOR : "آرین کلانتری", "ariankdev"],
         url: home,
         jobTitle: t.value.hero.role,
         description,
-        sameAs: [CONTACT_TELEGRAM_URL],
+        sameAs: SAME_AS,
         knowsAbout: [
           "Vue.js",
           "JavaScript",
@@ -2331,13 +2335,16 @@ const runLoader = () => {
    LIFECYCLE
 ========================================================= */
 onMounted(() => {
-  loadFonts();
-  if (lang.value === "en" && urlLang !== "en") {
-    const url = new URL(window.location.href);
-    url.searchParams.set("lang", "en");
-    window.history.replaceState(window.history.state, "", url);
+  /* old links /?lang=en → /en/ (fallback for the Cloudflare redirect) */
+  if (
+    !isEnPath &&
+    new URLSearchParams(window.location.search).get("lang") === "en"
+  ) {
+    window.location.replace("/en/" + window.location.hash);
+    return;
   }
-  writePref("ak-lang", lang.value);
+
+  loadFonts();
   updateSeo();
   updateThemeColor();
   setupLottieObserver();
@@ -2373,12 +2380,11 @@ watch(theme, (value) => {
 });
 
 watch(lang, (value) => {
-  writePref("ak-lang", value);
   menuOpen.value = false;
 
   const url = new URL(window.location.href);
-  if (value === "en") url.searchParams.set("lang", "en");
-  else url.searchParams.delete("lang");
+  url.pathname = value === "en" ? "/en/" : "/";
+  url.search = "";
   window.history.replaceState(window.history.state, "", url);
 
   updateSeo();
@@ -3181,6 +3187,18 @@ a {
   will-change: transform, opacity;
   animation: trailSpark var(--trail-duration, 460ms)
     cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* =========================================================
